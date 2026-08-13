@@ -41,7 +41,7 @@
   ],
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "rm -rf dist && tsc && tsc-alias",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json",
     "check": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

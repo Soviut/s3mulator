@@ -19,5 +19,5 @@
     "ignoreDeprecations": "6.0"
   },
   "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist", "src/**/*.spec.ts", "src/lib/testHelpers.ts"]
+  "exclude": ["node_modules", "dist"]
 }
