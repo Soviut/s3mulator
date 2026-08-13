@@ -1,0 +1,7 @@
+export { createApp } from '@/index'
+export type { AppConfig } from '@/index'
+export { S3mulator } from '@/s3mulator'
+export type { S3mulatorOptions } from '@/s3mulator'
+export { DiskStorage } from '@/storage/disk'
+export { MemoryStorage } from '@/storage/memory'
+export type { Storage, ObjectMeta, ListResult } from '@/storage'

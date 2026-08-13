@@ -1,19 +1,15 @@
 import { afterAll } from 'vitest'
-import { serve } from '@hono/node-server'
 import { createApp } from '@/index'
+import { S3mulator } from '@/s3mulator'
 import { MemoryStorage } from '@/storage/memory'
 
 export function createTestApp() {
   return createApp({ storage: new MemoryStorage(), logging: false })
 }
 
-export function createTestServer(): Promise<string> {
-  const app = createApp({ storage: new MemoryStorage(), logging: false })
-
-  return new Promise((resolve) => {
-    const server = serve({ fetch: app.fetch, port: 0 }, (info) => {
-      afterAll(() => server.close())
-      resolve(`http://localhost:${info.port}`)
-    })
-  })
+export async function createTestServer(): Promise<string> {
+  const s3 = new S3mulator({ storage: new MemoryStorage(), logging: false })
+  const url = await s3.start()
+  afterAll(() => s3.stop())
+  return url
 }

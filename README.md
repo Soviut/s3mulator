@@ -6,7 +6,7 @@
 
 > Pronounced "sem-yoo-lator"
 
-A CLI S3 emulator for local development.
+An S3 emulator for local development that can be run as a CLI or imported as a library.
 
 Supports common bucket and object operations, presigned URLs, and basic error handling.
 
@@ -39,23 +39,23 @@ CLI flags take precedence over environment variables.
 
 ### Flags
 
-| Flag                   | Default     | Description                                      |
-| ---------------------- | ----------- | ------------------------------------------------ |
-| `-p, --port <port>`    | `5300`      | Port to listen on                                |
-| `-s, --storage <path>` | `./s3-data` | Directory to store objects                       |
-| `-m, --memory`         |             | Store objects in memory (lost on restart)        |
-| `-q, --quiet`          |             | Suppress request logging                         |
-| `-h, --help`           |             | Show help and exit                               |
+| Flag                   | Default     | Description                               |
+| ---------------------- | ----------- | ----------------------------------------- |
+| `-p, --port <port>`    | `5300`      | Port to listen on                         |
+| `-s, --storage <path>` | `./s3-data` | Directory to store objects                |
+| `-m, --memory`         |             | Store objects in memory (lost on restart) |
+| `-q, --quiet`          |             | Suppress request logging                  |
+| `-h, --help`           |             | Show help and exit                        |
 
 `--storage` and `--memory` are mutually exclusive.
 
 ### Environment variables
 
-| Variable      | Default     | Description                              |
-| ------------- | ----------- | ---------------------------------------- |
-| `S3_PORT`     | `5300`      | Port to listen on                        |
-| `S3_STORAGE`  | `./s3-data` | Directory to store objects               |
-| `S3_MEMORY`   | `false`     | Set to `true` to use in-memory storage   |
+| Variable     | Default     | Description                            |
+| ------------ | ----------- | -------------------------------------- |
+| `S3_PORT`    | `5300`      | Port to listen on                      |
+| `S3_STORAGE` | `./s3-data` | Directory to store objects             |
+| `S3_MEMORY`  | `false`     | Set to `true` to use in-memory storage |
 
 > [!WARNING]
 > Add your storage directory to `.gitignore` to avoid committing uploaded files.
@@ -147,6 +147,46 @@ const blob = await res.blob()
 Presigned URLs are validated for expiry (`X-Amz-Expires`). Expired requests return `403 RequestExpired`.
 
 SigV4 signature verification is intentionally skipped.
+
+## Programmatic usage
+
+For use in tests or scripts, `s3mulator` can be started and stopped from code instead of the CLI:
+
+```ts
+import { S3mulator } from 's3mulator'
+
+const s3 = new S3mulator() // omit `port` to use an ephemeral one
+const url = await s3.start() // e.g. http://localhost:54321
+
+// ...point an S3 client at `url` / `s3.url`...
+
+await s3.stop()
+```
+
+`S3mulator` accepts the same options as the CLI, plus `port`:
+
+| Option    | Default          | Description                                         |
+| --------- | ---------------- | --------------------------------------------------- |
+| `port`    | random free port | Port to listen on                                   |
+| `storage` | `./s3-data`      | Directory path, or a `Storage` instance (see below) |
+| `logging` | `true`           | Log requests to the console                         |
+
+For fully in-memory storage without touching disk, pass a `MemoryStorage` instance:
+
+```ts
+import { MemoryStorage } from 's3mulator'
+
+const s3 = new S3mulator({ storage: new MemoryStorage() })
+```
+
+If you just need a raw [Hono](https://hono.dev) app (e.g. to test with `app.request(...)` instead of a real listening server), use `createApp` directly:
+
+```ts
+import { createApp, MemoryStorage } from 's3mulator'
+
+const app = createApp({ storage: new MemoryStorage() })
+const res = await app.request('/my-bucket', { method: 'PUT' })
+```
 
 ## Tests
 
