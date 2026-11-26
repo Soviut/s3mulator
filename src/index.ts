@@ -12,6 +12,7 @@ import { requestId } from '@/middleware/request-id'
 import {
   batchDeleteRouter,
   bucketRouter,
+  healthRouter,
   listRouter,
   objectRouter,
 } from '@/routes'
@@ -29,6 +30,9 @@ export function createApp(config: AppConfig = {}): Hono<AppEnv> {
       : new DiskStorage(config.storage ?? process.env.S3_STORAGE ?? './s3-data')
 
   const app = new Hono<AppEnv>()
+
+  // registered before middleware so health checks bypass logging and S3 handling
+  app.route('/', healthRouter)
 
   app.use('*', cors())
   if (logging) app.use('*', logger)

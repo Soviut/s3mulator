@@ -21,3 +21,9 @@ it('suppresses logging when logging is false', async () => {
   await app.request('/nonexistent')
   expect(console.log).not.toHaveBeenCalled()
 })
+
+it('does not log health checks', async () => {
+  const app = createApp({ storage: new MemoryStorage() })
+  await app.request('/_health')
+  expect(console.log).not.toHaveBeenCalled()
+})

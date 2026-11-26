@@ -22,11 +22,12 @@ Guidelines for AI agents working in this repository.
 - `src/lib/testHelpers.ts` — `createTestApp()` and `createTestServer()` for use in specs
 - `src/middleware/logger.ts` — request logger (method, path, status, duration, byte size)
 - `src/middleware/presign.ts` — validates `X-Amz-Expires` on presigned requests; skips SigV4 verification
-- `src/routes/` — one file per operation group: `bucket`, `object`, `list`, `batch-delete`
+- `src/routes/` — one file per operation group: `bucket`, `object`, `list`, `batch-delete`, `health`
 
 ## Architecture
 
 - Routes are registered in a specific order in `src/index.ts`: `list` and `batch-delete` before `bucket`, because all three share the `/:bucket` path and fall through via `next()` when their query params are absent
+- `GET /_health` (and `/_health/`) returns `200 ok`; it is registered before all middleware so health checks are not logged. Underscores are invalid in bucket names, so it cannot collide with a bucket
 - Route handlers that call `next()` are typed as `MiddlewareHandler<AppEnv, '/:bucket'>` from Hono
 - `AppEnv.Variables` provides typed `c.get('storage')` and `c.get('requestId')` throughout all handlers
 - `Storage` is an interface — `DiskStorage` and `MemoryStorage` both implement it; `createApp` accepts either a path string or a `Storage` instance
