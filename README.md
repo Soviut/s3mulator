@@ -2,11 +2,12 @@
 
 [![npm version](https://img.shields.io/npm/v/s3mulator)](https://www.npmjs.com/package/s3mulator)
 [![npm downloads](https://img.shields.io/npm/dm/s3mulator)](https://www.npmjs.com/package/s3mulator)
+[![Docker Hub](https://img.shields.io/docker/v/soviut/s3mulator?label=docker)](https://hub.docker.com/r/soviut/s3mulator)
 [![license](https://img.shields.io/npm/l/s3mulator)](./LICENSE)
 
 > Pronounced "sem-yoo-lator"
 
-An S3 emulator for local development that can be run as a CLI or imported as a library.
+An S3 emulator for local development that can be run as a CLI, imported as a library, or run as a Docker container.
 
 Supports common bucket and object operations, presigned URLs, and basic error handling.
 
@@ -47,7 +48,7 @@ CLI flags take precedence over environment variables.
 | `-q, --quiet`          |             | Suppress request logging                  |
 | `-h, --help`           |             | Show help and exit                        |
 
-`--storage` and `--memory` are mutually exclusive.
+`--storage` and `--memory` are mutually exclusive as flags.
 
 ### Environment variables
 
@@ -57,8 +58,68 @@ CLI flags take precedence over environment variables.
 | `S3_STORAGE` | `./s3-data` | Directory to store objects             |
 | `S3_MEMORY`  | `false`     | Set to `true` to use in-memory storage |
 
+If both `S3_MEMORY=true` and `S3_STORAGE` are set, in-memory storage is used.
+
+Request logs are coloured only when writing to a terminal. Set `NO_COLOR=1` to disable colours entirely.
+
 > [!WARNING]
 > Add your storage directory to `.gitignore` to avoid committing uploaded files.
+
+## Docker
+
+Run s3mulator as a container without installing anything:
+
+```bash
+docker run -p 5300:5300 soviut/s3mulator
+```
+
+Objects are stored in `/data` inside the container. Mount a volume to keep them between runs:
+
+```bash
+docker run -p 5300:5300 -v s3-data:/data soviut/s3mulator
+```
+
+Flags and environment variables work the same as the CLI:
+
+```bash
+docker run -p 5300:5300 soviut/s3mulator --memory --quiet
+docker run -p 5300:5300 -e S3_MEMORY=true soviut/s3mulator
+```
+
+The container runs as the non-root `node` user (uid 1000). If you bind-mount a host directory instead of a named volume, make sure that user can write to it.
+
+Images are published for `linux/amd64` and `linux/arm64`, tagged by version (`1.4.0`, `1.4`, `1`) and `latest`.
+
+### Docker Compose
+
+```yaml
+services:
+  s3:
+    image: soviut/s3mulator
+    ports:
+      - '5300:5300'
+    volumes:
+      - s3-data:/data
+
+  app:
+    build: .
+    environment:
+      S3_ENDPOINT: http://s3:5300
+    depends_on:
+      s3:
+        condition: service_healthy
+
+volumes:
+  s3-data:
+```
+
+The image includes a health check, so `condition: service_healthy` waits until s3mulator is accepting requests.
+
+Inside the Compose network, other services reach s3mulator at `http://s3:5300`. Presigned URLs embed the endpoint they were signed with, so if a browser on your machine will use them, sign them with a client whose endpoint is `http://localhost:5300` instead.
+
+### Health check
+
+`GET /_health` returns `200 ok`. Use it for Kubernetes probes or other health checkers. Health check requests are not logged.
 
 ## Usage
 

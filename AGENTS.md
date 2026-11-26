@@ -5,7 +5,7 @@ Guidelines for AI agents working in this repository.
 ## Project overview
 
 - S3 emulator for local development, built with Hono and TypeScript
-- Distributed as a CLI (`npx s3mulator`)
+- Distributed as a CLI (`npx s3mulator`), a library, and a Docker image (`soviut/s3mulator`)
 - Objects are stored as plain files on disk (default) or in memory (`--memory`)
 
 ## Key files
@@ -20,7 +20,7 @@ Guidelines for AI agents working in this repository.
 - `src/lib/response.ts` — shared helpers for XML and error responses
 - `src/lib/xml.ts` — S3 XML envelope builders
 - `src/lib/testHelpers.ts` — `createTestApp()` and `createTestServer()` for use in specs
-- `src/middleware/logger.ts` — request logger (method, path, status, duration, byte size)
+- `src/middleware/logger.ts` — request logger (method, path, status, duration, byte size); colours only when stdout is a TTY and `hasColors()` allows (honours `NO_COLOR`)
 - `src/middleware/presign.ts` — validates `X-Amz-Expires` on presigned requests; skips SigV4 verification
 - `src/routes/` — one file per operation group: `bucket`, `object`, `list`, `batch-delete`, `health`
 
@@ -40,12 +40,21 @@ Guidelines for AI agents working in this repository.
 - Spec files and `src/lib/testHelpers.ts` are excluded from the build output
 - `dist/server.js` has a `#!/usr/bin/env node` shebang and is the `bin` entry
 
+## Docker
+
+- `Dockerfile` is multi-stage: build stage compiles with `npm run build`; runtime stage installs production deps only and runs `node dist/server.js` as the `node` user
+- The image sets `S3_STORAGE=/data`; `S3_MEMORY=true` still works because env `S3_MEMORY` takes precedence over env `S3_STORAGE`
+- The image `HEALTHCHECK` uses `wget` against `/_health` on `${S3_PORT:-5300}`
+- `server.ts` handles SIGTERM/SIGINT so the server shuts down promptly as PID 1 in a container
+- `.github/workflows/publish.yml` builds, smoke-tests, and pushes the image to Docker Hub on `v*.*.*` tags
+
 ## Development commands
 
 - `npm run dev` — run the server with live reload via `tsx watch`
 - `npm run build` — compile to `dist/`
 - `npm test` — run all tests
 - `npm run check` — type-check without emitting
+- `npm run test:dist` — check the built CLI and library entry points load (run by `prepublishOnly`)
 
 ## Testing
 
@@ -61,7 +70,8 @@ Guidelines for AI agents working in this repository.
 - `--storage`/`-s` — directory to store objects (default: `./s3-data`, env: `S3_STORAGE`)
 - `--memory`/`-m` — use in-memory storage, lost on restart (env: `S3_MEMORY=true`)
 - `--quiet`/`-q` — suppress request logging
-- `--storage` and `--memory` are mutually exclusive; the CLI errors and exits if both are passed
+- `--storage` and `--memory` are mutually exclusive; the CLI errors and exits if both are passed as flags
+- Flags take precedence over env vars; when both come from env, `S3_MEMORY=true` wins over `S3_STORAGE`
 - `AppConfig.storage` accepts either a path string or a `Storage` instance
 
 ## Conventions
