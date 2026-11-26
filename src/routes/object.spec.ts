@@ -84,4 +84,72 @@ describe('object routes', () => {
     expect(res.status).toBe(200)
     expect(await res.text()).toBe('nested')
   })
+
+  describe('response header overrides', () => {
+    const overrides =
+      'response-content-type=text/html' +
+      '&response-content-disposition=' +
+      encodeURIComponent('inline; filename="a.html"') +
+      '&response-content-language=en' +
+      '&response-content-encoding=identity' +
+      '&response-cache-control=no-cache' +
+      '&response-expires=' +
+      encodeURIComponent('Thu, 01 Dec 1994 16:00:00 GMT')
+
+    it('applies overrides on a presigned GET', async () => {
+      await putBucket('b')
+      await putObject('b', 'o.bin', 'data', 'application/octet-stream')
+      const res = await app.request(`/b/o.bin?X-Amz-Signature=x&${overrides}`)
+      expect(res.status).toBe(200)
+      expect(res.headers.get('Content-Type')).toBe('text/html')
+      expect(res.headers.get('Content-Disposition')).toBe(
+        'inline; filename="a.html"',
+      )
+      expect(res.headers.get('Content-Language')).toBe('en')
+      expect(res.headers.get('Content-Encoding')).toBe('identity')
+      expect(res.headers.get('Cache-Control')).toBe('no-cache')
+      expect(res.headers.get('Expires')).toBe('Thu, 01 Dec 1994 16:00:00 GMT')
+      expect(await res.text()).toBe('data')
+    })
+
+    it('applies overrides on a GET signed with an Authorization header', async () => {
+      await putBucket('b')
+      await putObject('b', 'o.bin', 'data', 'application/octet-stream')
+      const res = await app.request(
+        '/b/o.bin?response-content-type=image/png',
+        {
+          headers: { Authorization: 'AWS4-HMAC-SHA256 Credential=x' },
+        },
+      )
+      expect(res.status).toBe(200)
+      expect(res.headers.get('Content-Type')).toBe('image/png')
+    })
+
+    it('applies overrides on HEAD', async () => {
+      await putBucket('b')
+      await putObject('b', 'o.bin', 'data', 'application/octet-stream')
+      const res = await app.request(
+        '/b/o.bin?X-Amz-Signature=x&response-content-type=image/png',
+        { method: 'HEAD' },
+      )
+      expect(res.status).toBe(200)
+      expect(res.headers.get('Content-Type')).toBe('image/png')
+    })
+
+    it('rejects overrides on an unsigned GET with 400 InvalidRequest', async () => {
+      await putBucket('b')
+      await putObject('b', 'o.bin')
+      const res = await app.request('/b/o.bin?response-content-type=text/html')
+      expect(res.status).toBe(400)
+      expect(await res.text()).toContain('InvalidRequest')
+    })
+
+    it('leaves stored headers alone when no overrides are given', async () => {
+      await putBucket('b')
+      await putObject('b', 'o.txt', 'data', 'text/plain')
+      const res = await app.request('/b/o.txt?X-Amz-Signature=x')
+      expect(res.headers.get('Content-Type')).toBe('text/plain')
+      expect(res.headers.get('Content-Disposition')).toBeNull()
+    })
+  })
 })

@@ -13,6 +13,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   BucketAlreadyExists: 'The requested bucket name is not available.',
   RequestExpired: 'Request has expired.',
   InternalError: 'We encountered an internal error. Please try again.',
+  InvalidRequest:
+    'Request specific response headers cannot be used for anonymous GET requests.',
 }
 
 export function xmlResponse(
@@ -40,4 +42,27 @@ export function setObjectHeaders(c: AppContext, meta: ObjectMeta): void {
   c.header('Content-Type', meta.contentType)
   c.header('Content-Length', String(meta.size))
   c.header('Last-Modified', new Date(meta.lastModified).toUTCString())
+}
+
+// S3 GetObject/HeadObject query params that override response headers
+const RESPONSE_OVERRIDES: Record<string, string> = {
+  'response-content-type': 'Content-Type',
+  'response-content-disposition': 'Content-Disposition',
+  'response-content-language': 'Content-Language',
+  'response-content-encoding': 'Content-Encoding',
+  'response-cache-control': 'Cache-Control',
+  'response-expires': 'Expires',
+}
+
+export function hasResponseOverrides(c: AppContext): boolean {
+  return Object.keys(RESPONSE_OVERRIDES).some(
+    (param) => c.req.query(param) !== undefined,
+  )
+}
+
+export function setResponseOverrides(c: AppContext): void {
+  for (const [param, header] of Object.entries(RESPONSE_OVERRIDES)) {
+    const value = c.req.query(param)
+    if (value !== undefined) c.header(header, value)
+  }
 }

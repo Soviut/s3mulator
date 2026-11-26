@@ -132,6 +132,45 @@ describe('AWS SDK integration', () => {
     expect(await res.text()).toBe('signed-body')
   })
 
+  it('getSignedUrl with GetObjectCommand — response overrides set headers', async () => {
+    await client.send(
+      new PutObjectCommand({ Bucket: 'test', Key: 'override.pdf', Body: 'x' }),
+    )
+    const url = await getSignedUrl(
+      client,
+      new GetObjectCommand({
+        Bucket: 'test',
+        Key: 'override.pdf',
+        ResponseContentType: 'application/pdf',
+        ResponseContentDisposition: 'inline',
+      }),
+      { expiresIn: 3600 },
+    )
+    const res = await fetch(url)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('application/pdf')
+    expect(res.headers.get('content-disposition')).toBe('inline')
+  })
+
+  it('GetObjectCommand — ResponseContentType overrides the stored type', async () => {
+    await client.send(
+      new PutObjectCommand({
+        Bucket: 'test',
+        Key: 'override.txt',
+        Body: 'x',
+        ContentType: 'text/plain',
+      }),
+    )
+    const res = await client.send(
+      new GetObjectCommand({
+        Bucket: 'test',
+        Key: 'override.txt',
+        ResponseContentType: 'text/markdown',
+      }),
+    )
+    expect(res.ContentType).toBe('text/markdown')
+  })
+
   it('getSignedUrl with PutObjectCommand — presigned upload is retrievable via GetObject', async () => {
     const url = await getSignedUrl(
       client,

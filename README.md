@@ -144,6 +144,36 @@ const res = await fetch(downloadUrl)
 const blob = await res.blob()
 ```
 
+#### Response header overrides
+
+`GetObject` and `HeadObject` honour S3's response override parameters, which replace the headers stored with the object:
+
+| SDK parameter                | Query parameter                | Header                |
+| ---------------------------- | ------------------------------ | --------------------- |
+| `ResponseContentType`        | `response-content-type`        | `Content-Type`        |
+| `ResponseContentDisposition` | `response-content-disposition` | `Content-Disposition` |
+| `ResponseContentLanguage`    | `response-content-language`    | `Content-Language`    |
+| `ResponseContentEncoding`    | `response-content-encoding`    | `Content-Encoding`    |
+| `ResponseCacheControl`       | `response-cache-control`       | `Cache-Control`       |
+| `ResponseExpires`            | `response-expires`             | `Expires`             |
+
+For example, to open a file inline in the browser with a known type:
+
+```ts
+const viewUrl = await getSignedUrl(
+  s3,
+  new GetObjectCommand({
+    Bucket: 'my-bucket',
+    Key: 'report',
+    ResponseContentType: 'application/pdf',
+    ResponseContentDisposition: 'inline',
+  }),
+  { expiresIn: 300 },
+)
+```
+
+As on real S3, overrides only work on signed requests (a presigned URL or an `Authorization` header). An unsigned request that uses them returns `400 InvalidRequest`.
+
 Presigned URLs are validated for expiry (`X-Amz-Expires`). Expired requests return `403 RequestExpired`.
 
 SigV4 signature verification is intentionally skipped.

@@ -1,5 +1,10 @@
 import { S3ErrorCode } from '@/lib/errors'
-import { errorResponse, setObjectHeaders } from '@/lib/response'
+import {
+  errorResponse,
+  hasResponseOverrides,
+  setObjectHeaders,
+  setResponseOverrides,
+} from '@/lib/response'
 import { createRouter } from '@/router'
 
 function extractKey(url: string, bucket: string): string {
@@ -36,6 +41,15 @@ objectRouter.get('/:bucket/*', async (c) => {
   const key = extractKey(c.req.url, bucket)
   const storage = c.get('storage')
 
+  // real S3 rejects response-* overrides on anonymous requests; signatures
+  // aren't verified, so any presigned or Authorization-signed request counts
+  const signed =
+    c.req.query('X-Amz-Signature') !== undefined ||
+    c.req.header('authorization') !== undefined
+  if (!signed && hasResponseOverrides(c)) {
+    return errorResponse(c, S3ErrorCode.InvalidRequest, 400)
+  }
+
   if (!storage.bucketExists(bucket)) {
     return errorResponse(c, S3ErrorCode.NoSuchBucket, 404)
   }
@@ -46,6 +60,7 @@ objectRouter.get('/:bucket/*', async (c) => {
   }
 
   setObjectHeaders(c, result.meta)
+  setResponseOverrides(c)
   return c.body(new Uint8Array(result.data))
 })
 
