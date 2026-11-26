@@ -47,6 +47,6 @@ Versions should be bumped according to semver, `patch` for bug fixes, `minor` fo
 To publish a new version:
 
 1. Bump the version `npm version patch` (or `minor` / `major`)
-2. Push the commit and tag `git push && git push --tags`
+2. Push the commit and its tag `git push --follow-tags`
 
 The `v*.*.*` tag triggers the publish workflow, which runs `prepublishOnly` (build + tests) before publishing. Provenance attestation is attached automatically via npm Trusted Publishers, so no `NPM_TOKEN` is required.
