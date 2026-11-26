@@ -1,11 +1,15 @@
 import type { MiddlewareHandler } from 'hono'
 import type { AppEnv } from '@/context'
 
-const RESET = '\x1b[0m'
-const GREEN = '\x1b[32m'
-const YELLOW = '\x1b[33m'
-const RED = '\x1b[31m'
-const DIM = '\x1b[2m'
+// Only colour real terminals; hasColors() also honours NO_COLOR, FORCE_COLOR and TERM=dumb
+const useColor = Boolean(process.stdout.isTTY && process.stdout.hasColors?.())
+
+const code = (c: string) => (useColor ? c : '')
+const RESET = code('\x1b[0m')
+const GREEN = code('\x1b[32m')
+const YELLOW = code('\x1b[33m')
+const RED = code('\x1b[31m')
+const DIM = code('\x1b[2m')
 
 function colorStatus(status: number): string {
   const s = String(status)
