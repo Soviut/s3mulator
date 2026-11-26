@@ -53,3 +53,14 @@ serve({ fetch: app.fetch, port }, () => {
     console.log(`S3mulator running on http://localhost:${port} (storage: ${storageLabel})`)
   }
 })
+
+// Node ignores SIGTERM when running as PID 1 (e.g. in a container) unless handled
+let shuttingDown = false
+const shutdown = () => {
+  if (shuttingDown) process.exit(1) // second signal forces exit
+  shuttingDown = true
+  server.close(() => process.exit(0))
+  if ('closeIdleConnections' in server) server.closeIdleConnections()
+}
+process.on('SIGTERM', shutdown)
+process.on('SIGINT', shutdown)
