@@ -45,9 +45,10 @@
     "check": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:dist": "node dist/server.js --help > /dev/null && node -e \"require('./dist/lib.js')\"",
     "lint": "eslint .",
     "format": "prettier --write \"src/**/*.{js,ts,json}\"",
-    "prepublishOnly": "npm run build && npm test"
+    "prepublishOnly": "npm run build && npm test && npm run test:dist"
   },
   "dependencies": {
     "@hono/node-server": "^2.0.1",
