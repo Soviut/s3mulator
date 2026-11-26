@@ -6,17 +6,9 @@ import { MemoryStorage } from '@/storage/memory'
 
 const { values } = parseArgs({
   options: {
-    port: {
-      type: 'string',
-      short: 'p',
-      default: process.env.S3_PORT ?? '5300',
-    },
-    storage: {
-      type: 'string',
-      short: 's',
-      default: process.env.S3_STORAGE,
-    },
-    memory: { type: 'boolean', short: 'm', default: process.env.S3_MEMORY === 'true' },
+    port: { type: 'string', short: 'p' },
+    storage: { type: 'string', short: 's' },
+    memory: { type: 'boolean', short: 'm' },
     quiet: { type: 'boolean', short: 'q', default: false },
     help: { type: 'boolean', short: 'h', default: false },
   },
@@ -43,13 +35,16 @@ if (values.memory && values.storage) {
   process.exit(1)
 }
 
-const port = Number(values.port)
-const storage = values.memory ? new MemoryStorage() : (values.storage ?? './s3-data')
+// Flags take precedence over env vars; S3_MEMORY wins over S3_STORAGE when both come from env
+const port = Number(values.port ?? process.env.S3_PORT ?? '5300')
+const memory = values.memory || (!values.storage && process.env.S3_MEMORY === 'true')
+const storagePath = values.storage ?? process.env.S3_STORAGE ?? './s3-data'
+const storage = memory ? new MemoryStorage() : storagePath
 const app = createApp({ storage, logging: !values.quiet })
 
-serve({ fetch: app.fetch, port }, () => {
+const server = serve({ fetch: app.fetch, port }, () => {
   if (!values.quiet) {
-    const storageLabel = values.memory ? 'memory' : storage
+    const storageLabel = memory ? 'memory' : storagePath
     console.log(`S3mulator running on http://localhost:${port} (storage: ${storageLabel})`)
   }
 })
