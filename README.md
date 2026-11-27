@@ -57,6 +57,7 @@ CLI flags take precedence over environment variables.
 | `S3_PORT`    | `5300`      | Port to listen on                      |
 | `S3_STORAGE` | `./s3-data` | Directory to store objects             |
 | `S3_MEMORY`  | `false`     | Set to `true` to use in-memory storage |
+| `S3_QUIET`   | `false`     | Set to `true` to suppress request logs |
 
 If both `S3_MEMORY=true` and `S3_STORAGE` are set, in-memory storage is used.
 
@@ -83,7 +84,7 @@ Flags and environment variables work the same as the CLI:
 
 ```bash
 docker run -p 5300:5300 soviut/s3mulator --memory --quiet
-docker run -p 5300:5300 -e S3_MEMORY=true soviut/s3mulator
+docker run -p 5300:5300 -e S3_MEMORY=true -e S3_QUIET=true soviut/s3mulator
 ```
 
 The container runs as the non-root `node` user (uid 1000). If you bind-mount a host directory instead of a named volume, make sure that user can write to it.

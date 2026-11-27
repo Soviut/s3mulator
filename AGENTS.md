@@ -69,7 +69,7 @@ Guidelines for AI agents working in this repository.
 - `--port`/`-p` — port to listen on (default: `5300`, env: `S3_PORT`)
 - `--storage`/`-s` — directory to store objects (default: `./s3-data`, env: `S3_STORAGE`)
 - `--memory`/`-m` — use in-memory storage, lost on restart (env: `S3_MEMORY=true`)
-- `--quiet`/`-q` — suppress request logging
+- `--quiet`/`-q` — suppress request logging (env: `S3_QUIET=true`)
 - `--storage` and `--memory` are mutually exclusive; the CLI errors and exits if both are passed as flags
 - Flags take precedence over env vars; when both come from env, `S3_MEMORY=true` wins over `S3_STORAGE`
 - `AppConfig.storage` accepts either a path string or a `Storage` instance

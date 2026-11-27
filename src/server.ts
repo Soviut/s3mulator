@@ -9,7 +9,7 @@ const { values } = parseArgs({
     port: { type: 'string', short: 'p' },
     storage: { type: 'string', short: 's' },
     memory: { type: 'boolean', short: 'm' },
-    quiet: { type: 'boolean', short: 'q', default: false },
+    quiet: { type: 'boolean', short: 'q' },
     help: { type: 'boolean', short: 'h', default: false },
   },
 })
@@ -23,7 +23,7 @@ if (values.help) {
       '  -p, --port <port>      Port to listen on            (default: 5300,     env: S3_PORT)',
       '  -s, --storage <path>   Directory to store objects   (default: ./s3-data, env: S3_STORAGE)',
       '  -m, --memory           Store objects in memory      (env: S3_MEMORY=true)',
-      '  -q, --quiet            Suppress request logging',
+      '  -q, --quiet            Suppress request logging     (env: S3_QUIET=true)',
       '  -h, --help             Show this help message',
     ].join('\n'),
   )
@@ -37,15 +37,19 @@ if (values.memory && values.storage) {
 
 // Flags take precedence over env vars; S3_MEMORY wins over S3_STORAGE when both come from env
 const port = Number(values.port ?? process.env.S3_PORT ?? '5300')
-const memory = values.memory || (!values.storage && process.env.S3_MEMORY === 'true')
+const memory =
+  values.memory || (!values.storage && process.env.S3_MEMORY === 'true')
 const storagePath = values.storage ?? process.env.S3_STORAGE ?? './s3-data'
 const storage = memory ? new MemoryStorage() : storagePath
-const app = createApp({ storage, logging: !values.quiet })
+const quiet = values.quiet || process.env.S3_QUIET === 'true'
+const app = createApp({ storage, logging: !quiet })
 
 const server = serve({ fetch: app.fetch, port }, () => {
-  if (!values.quiet) {
+  if (!quiet) {
     const storageLabel = memory ? 'memory' : storagePath
-    console.log(`S3mulator running on http://localhost:${port} (storage: ${storageLabel})`)
+    console.log(
+      `S3mulator running on http://localhost:${port} (storage: ${storageLabel})`,
+    )
   }
 })
 
