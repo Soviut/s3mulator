@@ -46,6 +46,7 @@ CLI flags take precedence over environment variables.
 | `-s, --storage <path>` | `./s3-data` | Directory to store objects                |
 | `-m, --memory`         |             | Store objects in memory (lost on restart) |
 | `-q, --quiet`          |             | Suppress request logging                  |
+| `-b, --bucket <names>` |             | Create buckets on startup (see below)     |
 | `-h, --help`           |             | Show help and exit                        |
 
 `--storage` and `--memory` are mutually exclusive as flags.
@@ -58,8 +59,21 @@ CLI flags take precedence over environment variables.
 | `S3_STORAGE` | `./s3-data` | Directory to store objects             |
 | `S3_MEMORY`  | `false`     | Set to `true` to use in-memory storage |
 | `S3_QUIET`   | `false`     | Set to `true` to suppress request logs |
+| `S3_BUCKETS` |             | Comma-separated buckets to create      |
 
 If both `S3_MEMORY=true` and `S3_STORAGE` are set, in-memory storage is used.
+
+### Creating buckets on startup
+
+By default no buckets exist until a client calls `CreateBucket`, as on real S3. To have buckets ready when the server starts, pass `--bucket` (repeatable or comma-separated) or set `S3_BUCKETS`:
+
+```bash
+npx s3mulator --bucket documents --bucket images
+npx s3mulator --bucket documents,images
+S3_BUCKETS=documents,images npx s3mulator
+```
+
+Buckets that already exist are left untouched, so this is safe with persistent storage. Invalid S3 bucket names are rejected at startup. `--bucket` flags replace `S3_BUCKETS` rather than adding to it.
 
 Request logs are coloured only when writing to a terminal. Set `NO_COLOR=1` to disable colours entirely.
 
@@ -89,6 +103,12 @@ docker run -p 5300:5300 -e S3_MEMORY=true -e S3_QUIET=true soviut/s3mulator
 
 The container runs as the non-root `node` user (uid 1000). If you bind-mount a host directory instead of a named volume, make sure that user can write to it.
 
+If s3mulator can't write to its storage directory, it exits at startup with an error listing the affected directories. This usually happens when moving from a setup that ran s3mulator as root (for example `npx s3mulator` in a stock `node` image), because the existing volume's files are owned by root. Docker only copies the image's `/data` ownership into a volume that is empty. Fix the ownership once:
+
+```bash
+docker run --rm -v <volume>:/data alpine chown -R 1000:1000 /data
+```
+
 Images are published for `linux/amd64` and `linux/arm64`, tagged by version (`1.4.0`, `1.4`, `1`) and `latest`.
 
 ### Docker Compose
@@ -99,6 +119,8 @@ services:
     image: soviut/s3mulator
     ports:
       - '5300:5300'
+    environment:
+      S3_BUCKETS: documents
     volumes:
       - s3-data:/data
 
@@ -262,6 +284,7 @@ await s3.stop()
 | `port`    | random free port | Port to listen on                                   |
 | `storage` | `./s3-data`      | Directory path, or a `Storage` instance (see below) |
 | `logging` | `true`           | Log requests to the console                         |
+| `buckets` | `[]`             | Buckets to create on startup                        |
 
 For fully in-memory storage without touching disk, pass a `MemoryStorage` instance:
 

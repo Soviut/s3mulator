@@ -2,6 +2,8 @@
 import { parseArgs } from 'node:util'
 import { serve } from '@hono/node-server'
 import { createApp } from '@/index'
+import { parseBucketList } from '@/lib/bucket'
+import { findUnwritableDirs } from '@/lib/writable'
 import { MemoryStorage } from '@/storage/memory'
 
 const { values } = parseArgs({
@@ -10,6 +12,7 @@ const { values } = parseArgs({
     storage: { type: 'string', short: 's' },
     memory: { type: 'boolean', short: 'm' },
     quiet: { type: 'boolean', short: 'q' },
+    bucket: { type: 'string', short: 'b', multiple: true },
     help: { type: 'boolean', short: 'h', default: false },
   },
 })
@@ -24,6 +27,8 @@ if (values.help) {
       '  -s, --storage <path>   Directory to store objects   (default: ./s3-data, env: S3_STORAGE)',
       '  -m, --memory           Store objects in memory      (env: S3_MEMORY=true)',
       '  -q, --quiet            Suppress request logging     (env: S3_QUIET=true)',
+      '  -b, --bucket <names>   Create buckets on startup    (env: S3_BUCKETS=a,b)',
+      '                         Repeatable or comma-separated; existing buckets are kept',
       '  -h, --help             Show this help message',
     ].join('\n'),
   )
@@ -42,7 +47,38 @@ const memory =
 const storagePath = values.storage ?? process.env.S3_STORAGE ?? './s3-data'
 const storage = memory ? new MemoryStorage() : storagePath
 const quiet = values.quiet || process.env.S3_QUIET === 'true'
-const app = createApp({ storage, logging: !quiet })
+const buckets = parseBucketList(
+  values.bucket ?? (process.env.S3_BUCKETS ? [process.env.S3_BUCKETS] : []),
+)
+
+function fail(message: string): never {
+  console.error(`Error: ${message}`)
+  process.exit(1)
+}
+
+// Fail fast instead of on the first PUT, e.g. a volume written by a root-run container
+if (!memory) {
+  const unwritable = findUnwritableDirs(storagePath)
+  if (unwritable.length > 0) {
+    const uid = process.getuid?.()
+    fail(
+      [
+        `storage is not writable by the current user${uid !== undefined ? ` (uid ${uid})` : ''}:`,
+        ...unwritable.map((dir) => `  ${dir}`),
+        uid !== undefined
+          ? `Fix the ownership, e.g. chown -R ${uid}:${uid} ${storagePath}`
+          : 'Fix the directory permissions and try again.',
+      ].join('\n'),
+    )
+  }
+}
+
+let app: ReturnType<typeof createApp>
+try {
+  app = createApp({ storage, logging: !quiet, buckets })
+} catch (err) {
+  fail(err instanceof Error ? err.message : String(err))
+}
 
 const server = serve({ fetch: app.fetch, port }, () => {
   if (!quiet) {

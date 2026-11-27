@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import type { AppEnv } from '@/context'
+import { bucketNameError } from '@/lib/bucket'
 import { S3ErrorCode } from '@/lib/errors'
 import type { Storage } from '@/storage'
 import { DiskStorage } from '@/storage/disk'
@@ -20,6 +21,8 @@ import {
 export interface AppConfig {
   storage?: string | Storage
   logging?: boolean
+  /** Buckets to create on startup. Existing buckets are left untouched. */
+  buckets?: string[]
 }
 
 export function createApp(config: AppConfig = {}): Hono<AppEnv> {
@@ -28,6 +31,12 @@ export function createApp(config: AppConfig = {}): Hono<AppEnv> {
     typeof config.storage === 'object'
       ? config.storage
       : new DiskStorage(config.storage ?? process.env.S3_STORAGE ?? './s3-data')
+
+  for (const bucket of config.buckets ?? []) {
+    const error = bucketNameError(bucket)
+    if (error) throw new Error(`Invalid bucket name "${bucket}": ${error}`)
+  }
+  for (const bucket of config.buckets ?? []) storage.createBucket(bucket)
 
   const app = new Hono<AppEnv>()
 

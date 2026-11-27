@@ -19,6 +19,8 @@ Guidelines for AI agents working in this repository.
 - `src/storage/memory.ts` — `MemoryStorage` implementation; backed by a `Map`, no disk I/O
 - `src/lib/response.ts` — shared helpers for XML and error responses
 - `src/lib/xml.ts` — S3 XML envelope builders
+- `src/lib/bucket.ts` — S3 bucket name validation and comma-separated list parsing
+- `src/lib/writable.ts` — `findUnwritableDirs()`; the CLI uses it to fail fast on storage it can't write to
 - `src/lib/testHelpers.ts` — `createTestApp()` and `createTestServer()` for use in specs
 - `src/middleware/logger.ts` — request logger (method, path, status, duration, byte size); colours only when stdout is a TTY and `hasColors()` allows (honours `NO_COLOR`)
 - `src/middleware/presign.ts` — validates `X-Amz-Expires` on presigned requests; skips SigV4 verification
@@ -45,6 +47,7 @@ Guidelines for AI agents working in this repository.
 - `Dockerfile` is multi-stage: build stage compiles with `npm run build`; runtime stage installs production deps only and runs `node dist/server.js` as the `node` user
 - The image sets `S3_STORAGE=/data`; `S3_MEMORY=true` still works because env `S3_MEMORY` takes precedence over env `S3_STORAGE`
 - The image `HEALTHCHECK` uses `wget` against `/_health` on `${S3_PORT:-5300}`
+- On startup the CLI exits with a clear error if the storage root or a bucket directory isn't writable (e.g. a volume written by a root-run container)
 - `server.ts` handles SIGTERM/SIGINT so the server shuts down promptly as PID 1 in a container
 - `.github/workflows/publish.yml` builds, smoke-tests, and pushes the image to Docker Hub on `v*.*.*` tags
 
@@ -70,9 +73,11 @@ Guidelines for AI agents working in this repository.
 - `--storage`/`-s` — directory to store objects (default: `./s3-data`, env: `S3_STORAGE`)
 - `--memory`/`-m` — use in-memory storage, lost on restart (env: `S3_MEMORY=true`)
 - `--quiet`/`-q` — suppress request logging (env: `S3_QUIET=true`)
+- `--bucket`/`-b` — create buckets on startup; repeatable and comma-separated (env: `S3_BUCKETS=a,b`). Flags replace the env var. No default — unset creates nothing
 - `--storage` and `--memory` are mutually exclusive; the CLI errors and exits if both are passed as flags
 - Flags take precedence over env vars; when both come from env, `S3_MEMORY=true` wins over `S3_STORAGE`
 - `AppConfig.storage` accepts either a path string or a `Storage` instance
+- `AppConfig.buckets` is validated then created by `createApp`, so the CLI, `S3mulator` and `createApp` all support it. `Storage.createBucket` must be idempotent — never wipe an existing bucket
 
 ## Conventions
 

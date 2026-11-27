@@ -25,6 +25,21 @@ describe('S3mulator', () => {
     expect(res.status).toBe(404)
   })
 
+  it('creates buckets passed in options', async () => {
+    s3 = new S3mulator({
+      storage: new MemoryStorage(),
+      logging: false,
+      buckets: ['documents'],
+    })
+    const url = await s3.start()
+
+    const res = await fetch(`${url}/documents/a.txt`, {
+      method: 'PUT',
+      body: 'hi',
+    })
+    expect(res.status).toBe(200)
+  })
+
   it('throws when started twice', async () => {
     s3 = new S3mulator({ storage: new MemoryStorage(), logging: false })
     await s3.start()

@@ -11,7 +11,7 @@ export class MemoryStorage implements Storage {
   }
 
   createBucket(bucket: string): void {
-    this.buckets.set(bucket, new Map())
+    if (!this.buckets.has(bucket)) this.buckets.set(bucket, new Map())
   }
 
   putObject(bucket: string, key: string, data: Buffer, contentType: string): ObjectMeta {
