@@ -101,15 +101,18 @@ docker run -p 5300:5300 soviut/s3mulator --memory --quiet
 docker run -p 5300:5300 -e S3_MEMORY=true -e S3_QUIET=true soviut/s3mulator
 ```
 
-The container runs as the non-root `node` user (uid 1000). If you bind-mount a host directory instead of a named volume, make sure that user can write to it.
+The server runs as the non-root `node` user (uid 1000). The container starts as root just long enough to give `node` ownership of the storage directory, then switches to `node` before starting the server. A volume left with root-owned files by an older setup that ran s3mulator as root (for example `npx s3mulator` in a stock `node` image) is fixed automatically on start. Later starts check ownership and skip the fix when nothing needs changing.
 
-If s3mulator can't write to its storage directory, it exits at startup with an error listing the affected directories. This usually happens when moving from a setup that ran s3mulator as root (for example `npx s3mulator` in a stock `node` image), because the existing volume's files are owned by root. Docker only copies the image's `/data` ownership into a volume that is empty. Fix the ownership once:
+> [!NOTE]
+> With a bind mount, this changes the owner of the host directory's files to uid 1000. Set `S3_SKIP_CHOWN=true` to turn the fix off.
+
+If you run the container with `--user` (or `user:` in Compose), nothing is changed. If s3mulator then can't write to its storage directory, it exits at startup with an error listing the affected directories. Fix the ownership once, matching the uid you run as:
 
 ```bash
 docker run --rm -v <volume>:/data alpine chown -R 1000:1000 /data
 ```
 
-Images are published for `linux/amd64` and `linux/arm64`, tagged by version (`1.4.0`, `1.4`, `1`) and `latest`.
+Images are published for `linux/amd64` and `linux/arm64`, tagged by version (for example `1.5.0`, `1.5` and `1`) and `latest`.
 
 ### Docker Compose
 

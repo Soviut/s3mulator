@@ -44,12 +44,15 @@ Guidelines for AI agents working in this repository.
 
 ## Docker
 
-- `Dockerfile` is multi-stage: build stage compiles with `npm run build`; runtime stage installs production deps only and runs `node dist/server.js` as the `node` user
+- `Dockerfile` is multi-stage: build stage compiles with `npm run build`; runtime stage installs production deps only and has no `USER` line, so it starts as root
+- `docker-entrypoint.sh` (POSIX sh) is the `ENTRYPOINT`: as root it works out the storage directory (mirroring `server.ts` flag/env precedence), runs `chown -R node:node` on it only if `find ! -user node -print -quit` finds something, then `exec su-exec node node dist/server.js`. It skips the chown in memory mode, for `/`, or with `S3_SKIP_CHOWN=true`. Run with `--user`, it changes nothing and just `exec`s the server. Always `exec` so the server stays PID 1
+- `docker exec` defaults to root because there is no `USER` line; the server process itself runs as `node`
 - The image sets `S3_STORAGE=/data`; `S3_MEMORY=true` still works because env `S3_MEMORY` takes precedence over env `S3_STORAGE`
 - The image `HEALTHCHECK` uses `wget` against `/_health` on `${S3_PORT:-5300}`
-- On startup the CLI exits with a clear error if the storage root or a bucket directory isn't writable (e.g. a volume written by a root-run container)
+- On startup the CLI exits with a clear error if the storage root or a bucket directory isn't writable. In Docker this still covers `--user` runs and `S3_SKIP_CHOWN=true`
 - `server.ts` handles SIGTERM/SIGINT so the server shuts down promptly as PID 1 in a container
 - `.github/workflows/publish.yml` builds, smoke-tests, and pushes the image to Docker Hub on `v*.*.*` tags
+- `scripts/docker-smoke-test.sh [image]` is the smoke test (fresh volume, root-owned volume fix, `--user`, memory mode, process user, prompt `docker stop`); run it locally after `docker build -t s3mulator:test .` (set `SMOKE_PORT` if 5300 is taken)
 
 ## Development commands
 
